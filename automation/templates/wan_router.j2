@@ -1,10 +1,16 @@
-{# WAN router template, compact-format branch sites.
-   Generic syntax: adapt the statements to your platform. #}
+{# WAN router template, LAN side, compact-format branch sites.
+   Generic syntax: adapt the statements to your platform.
+   The WAN side, routing and VRRP tracking of the WAN uplinks are built in Part 3. #}
 ! {{ inventory_hostname }} | {{ site_name }} | {{ branch_class }} branch | side {{ device_side }}
 ! Generated from the source of truth. Do not edit on the device.
 !
 hostname {{ inventory_hostname }}
 domain-name {{ domain_name }}
+!
+vrf {{ mgmt_vrf }}
+{% for vrf in vlans | map(attribute='vrf') | unique %}
+vrf {{ vrf }}
+{% endfor %}
 !
 {% for server in ntp_servers %}
 ntp server {{ server }} vrf {{ mgmt_vrf }}
@@ -16,15 +22,20 @@ logging host {{ server }} vrf {{ mgmt_vrf }}
 name-server {{ server }} vrf {{ mgmt_vrf }}
 {% endfor %}
 !
-{% for vrf in vlans | map(attribute='vrf') | unique %}
-vrf {{ vrf }}
+{% for vlan in vlans %}
+vlan {{ vlan.id }}
+  name {{ vlan.name }}
 {% endfor %}
+!
+spanning-tree mode rapid
+spanning-tree priority {{ stp_priority_side_a if device_side == 'A' else stp_priority_side_b }}
 !
 interface mgmt0
   vrf {{ mgmt_vrf }}
   ip address {{ mgmt_ip }}
 !
-{% for link in (links + (site_links | default([]))) if link.a == role_code ~ '%02d' % device_number %}
+{% set me = role_code ~ '%02d' % (device_number | int) %}
+{% for link in (links + (site_links | default([]))) if link.a == me %}
 interface {{ link.a_port }}
   description to {{ site_code }}-{{ link.b }} {{ link.b_port }}
   switchport mode trunk

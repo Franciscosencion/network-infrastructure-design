@@ -2,7 +2,17 @@
 
 This folder is the Ansible example from Part 1, Section 6 of the series. It builds the medium branch template for two sites, Cork (ieork01) and Dallas (usdal01), from one set of templates and a small amount of site data.
 
-The templates use a generic configuration syntax so the example stays vendor neutral. Before deploying to real devices, adapt the two templates to your platform and set `ansible_network_os` in `inventory/group_vars/wan_router.yml` and `access_switch.yml`.
+What it covers: the LAN side of the two WAN routers and the two access switches at each site. The WAN side (Part 3), the wireless controller and the out-of-band management switch belong to the full branch but are not generated here.
+
+The templates use a generic configuration syntax so the example stays vendor neutral. validate.yml and build.yml run as they are. Before deploy.yml or drift.yml can run against real devices you need to:
+
+1. Adapt the two templates to the syntax of your platform.
+2. Set `ansible_network_os` and the connection settings for your platform in `inventory/group_vars/wan_router.yml` and `access_switch.yml`.
+3. Define `health_checks` for each role, with commands and expected output for your platform.
+4. Add the device SSH host keys to known_hosts from a trusted source, and provide credentials outside Git (for example with Ansible Vault).
+5. Test the whole workflow in a lab, including `--check --diff` support on your platform.
+
+deploy.yml refuses to run until steps 2 and 3 are done.
 
 ## Layout
 
@@ -16,7 +26,7 @@ inventory/
     site_ieork01.yml         Cork: only what is unique to the site
     site_usdal01.yml         Dallas: only what is unique to the site
     wan_router.yml           settings for every WAN router
-    access_switch.yml        settings for every access switch
+    access_switch.yml        settings for every access switch, including health checks
   host_vars/
     <hostname>.yml           only what is unique to one device
 templates/
@@ -26,21 +36,21 @@ filter_plugins/
   netcalc.py                 small IP address filters, standard library only
 playbooks/
   validate.yml               check names, cabling and addressing
-  build.yml                  generate every configuration into build/
-  deploy.yml                 push configurations, side A first, then side B
-  drift.yml                  show where devices differ from the source of truth
+  build.yml                  validate, then generate every configuration into build/
+  deploy.yml                 validate, build, then push side A, confirm, push side B
+  drift.yml                  build, then fail if a device differs from the source of truth
+  tasks/health_check.yml     health checks run before and after each change
+requirements.yml             collections for deploy.yml and drift.yml
 ```
 
 ## Requirements
 
-- Ansible 2.15 or later
-- The `ansible.netcommon` collection, for deploy.yml and drift.yml only
+- ansible-core 2.15 or later. validate.yml and build.yml need nothing else, and run on your laptop with the connection forced to local, so no device is contacted.
+- For deploy.yml and drift.yml, the collections in requirements.yml:
 
 ```
-ansible-galaxy collection install ansible.netcommon
+ansible-galaxy collection install -r requirements.yml
 ```
-
-validate.yml and build.yml run on your laptop and do not contact any device.
 
 ## Usage
 
@@ -53,11 +63,15 @@ ansible-playbook playbooks/deploy.yml --limit site_ieork01
 ansible-playbook playbooks/drift.yml --limit site_ieork01
 ```
 
+Deploy one site at a time. deploy.yml stops when a task fails, including a failed health check, and asks you to confirm before it moves from side A to side B. Health checks only catch what they test. `backup: true` keeps a copy of the previous configuration; restoring it, and saving the change to startup, depends on the platform.
+
+Emergency changes made directly on a device should be rare, recorded, and copied back into Git straight after. drift.yml shows any device that still differs.
+
 ## Adding a new medium branch
 
-1. Add the site and its devices to `inventory/hosts.yml`.
-2. Create `inventory/group_vars/site_<code>.yml` with the site block and subnets.
+1. In `inventory/hosts.yml`, add the site group under `branch_medium` with its devices, and add each device to its role group (`wan_router` or `access_switch`).
+2. Create `inventory/group_vars/site_<code>.yml` with the site block, the subnets and the management subnet.
 3. Create one `host_vars` file per device with its management address.
 4. Run validate.yml and build.yml, and review the generated files in build/.
 
-Nothing in the templates or in `branch_medium.yml` changes.
+Nothing in the templates or in `branch_medium.yml` changes. To add a device to one site only, such as a third access switch, add it to the site and role groups, give it a host_vars file, and add its links to the site file as `site_links`. Check the router ports you use are free.

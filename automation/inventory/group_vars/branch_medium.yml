@@ -1,6 +1,10 @@
 # Template for every medium branch.
 # This file is the same for Cork, Dallas or any new medium branch.
-# Only the site file (group_vars/site_<code>.yml) changes between sites.
+# Between sites, only the site file, the host files and the inventory entries change.
+#
+# Scope of this example: the LAN side of the two WAN routers and the two access
+# switches. The WAN side (Part 3), the wireless controller and the out-of-band
+# management switch are part of the full branch but are not generated here.
 
 branch_class: medium
 
@@ -13,13 +17,20 @@ vlans:
 
 # Cabling plan. Every medium branch is cabled the same way.
 # Device names are role and number only, the site code is added per site.
+# Orientation is fixed: a is always a WAN router (wr), b is always an access switch (as).
+#
+# The four links form a Layer 2 square, so spanning tree stays on. wr01 (side A)
+# is the root bridge and wr02 (side B) the backup root, so spanning tree blocks one
+# of the two links toward wr02. VRRP follows the same sides: the active gateway
+# and the root bridge are on the same router.
 links:
   - { a: wr01, a_port: eth3, b: as01, b_port: eth49 }
   - { a: wr01, a_port: eth4, b: as02, b_port: eth49 }
   - { a: wr02, a_port: eth3, b: as01, b_port: eth50 }
   - { a: wr02, a_port: eth4, b: as02, b_port: eth50 }
 
-# Access ports on each access switch.
+# User access ports on each access switch (corporate data and voice).
+# Other port profiles, such as IoT, are added the same way.
 access_ports:
   first: 1
   last: 44
@@ -30,6 +41,10 @@ access_ports:
 #   .1 virtual gateway (VRRP), .2 wr01 (side A), .3 wr02 (side B)
 gateway_host: 1
 router_host_offset: 1
+
+# Spanning tree priorities: lower wins. Side A router is the root bridge.
+stp_priority_side_a: 4096
+stp_priority_side_b: 8192
 
 # A site that grows beyond the template adds its extra links in its own
 # site file as site_links, in the same format as links above.

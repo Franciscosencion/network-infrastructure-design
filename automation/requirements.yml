@@ -1,0 +1,8 @@
+# Collections used by deploy.yml and drift.yml.
+# validate.yml and build.yml only need ansible-core.
+#   ansible-galaxy collection install -r requirements.yml
+collections:
+  - name: ansible.netcommon
+    version: ">=5.0.0"
+  - name: ansible.utils
+    version: ">=2.10.0"

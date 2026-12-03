@@ -4,3 +4,9 @@ ansible_network_os: generic
 ansible_connection: ansible.netcommon.network_cli
 
 template_name: access_switch.j2
+
+# Commands run before and after each change by deploy.yml, and the text each
+# output must contain. Fill these in for your platform: deploy.yml refuses
+# to run while this list is empty. For example:
+#   - { command: "show spanning-tree", expect: "..." }
+health_checks: []

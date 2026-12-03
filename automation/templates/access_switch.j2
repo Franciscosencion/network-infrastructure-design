@@ -6,6 +6,8 @@
 hostname {{ inventory_hostname }}
 domain-name {{ domain_name }}
 !
+vrf {{ mgmt_vrf }}
+!
 {% for server in ntp_servers %}
 ntp server {{ server }} vrf {{ mgmt_vrf }}
 {% endfor %}
@@ -21,6 +23,8 @@ vlan {{ vlan.id }}
   name {{ vlan.name }}
 {% endfor %}
 !
+spanning-tree mode rapid
+!
 interface mgmt0
   vrf {{ mgmt_vrf }}
   ip address {{ mgmt_ip }}
@@ -32,9 +36,11 @@ interface eth{{ port }}
   switchport access vlan {{ access_ports.vlan }}
   switchport voice vlan {{ access_ports.voice_vlan }}
   spanning-tree portfast
+  spanning-tree bpdu-guard
 !
 {% endfor %}
-{% for link in (links + (site_links | default([]))) if link.b == role_code ~ '%02d' % device_number %}
+{% set me = role_code ~ '%02d' % (device_number | int) %}
+{% for link in (links + (site_links | default([]))) if link.b == me %}
 interface {{ link.b_port }}
   description to {{ site_code }}-{{ link.a }} {{ link.a_port }}
   switchport mode trunk

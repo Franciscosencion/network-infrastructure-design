@@ -28,9 +28,34 @@ Use --help after any command to see its options.
 
 import argparse
 from decimal import Decimal, ROUND_HALF_UP
-from math import factorial, floor
+from math import floor, isfinite
 
+# Downtime uses a 365.25-day year (525,960 minutes).
 MINUTES_PER_YEAR = 365.25 * 24 * 60
+
+
+# ---------------------------------------------------------------------------
+# Input checks
+# ---------------------------------------------------------------------------
+
+def _positive(name, value):
+    if not isfinite(value) or value <= 0:
+        raise ValueError(f"{name} must be greater than zero, got {value}")
+
+
+def _non_negative(name, value):
+    if not isfinite(value) or value < 0:
+        raise ValueError(f"{name} cannot be negative, got {value}")
+
+
+def _count(name, value, minimum=0):
+    if int(value) != value or value < minimum:
+        raise ValueError(f"{name} must be a whole number of at least {minimum}, got {value}")
+
+
+def _probability(name, value):
+    if not isfinite(value) or not 0 <= value <= 1:
+        raise ValueError(f"{name} must be between 0 and 1, got {value}")
 
 
 # ---------------------------------------------------------------------------
@@ -39,67 +64,107 @@ MINUTES_PER_YEAR = 365.25 * 24 * 60
 
 def oversubscription(n_s, b_s, n_u, b_u):
     """Equation (1): R = (n_s * b_s) / (n_u * b_u)."""
+    _count("Server-facing ports", n_s)
+    _positive("Server port speed", b_s)
+    _count("Uplinks", n_u, minimum=1)
+    _positive("Uplink speed", b_u)
     return (n_s * b_s) / (n_u * b_u)
 
 
 def utilization(demand, capacity):
-    """Equation (2): rho = D / C."""
+    """Equation (2): expected offered load relative to capacity, D / C.
+    A value above 1.0 means more traffic is offered than the capacity can carry."""
+    _non_negative("Demand", demand)
+    _positive("Capacity", capacity)
     return demand / capacity
 
 
 def oversubscription_after_failure(n_s, b_s, n_u, b_u, f):
-    """Equation (3): R_f = (n_s * b_s) / ((n_u - f) * b_u).
-    Assumes ECMP spreads traffic evenly over the remaining uplinks."""
-    if f >= n_u:
-        raise ValueError("All uplinks have failed, the leaf is isolated.")
+    """Equation (3): R_f = (n_s * b_s) / ((n_u - f) * b_u), for 0 <= f < n_u.
+    Returns None when every uplink has failed (f = n_u): the leaf is isolated."""
+    oversubscription(n_s, b_s, n_u, b_u)
+    _count("Failed uplinks", f)
+    if f > n_u:
+        raise ValueError(f"Failed uplinks ({f}) cannot be more than uplinks ({n_u})")
+    if f == n_u:
+        return None
     return (n_s * b_s) / ((n_u - f) * b_u)
 
 
 def max_servers_two_tier(p_s, l_x, s):
     """Equations (4) and (5): N_leaf <= P_s and
-    N_servers,max = floor((P_s - L_x) / 2) * s, for dual-homed servers."""
+    N_servers,max = floor((P_s - L_x) / 2) * s, for dual-homed servers,
+    one link from each leaf to each spine. A port-count bound only."""
+    _count("Spine ports", p_s, minimum=1)
+    _count("Reserved leaves", l_x)
+    _count("Servers per leaf pair", s)
+    if l_x > p_s:
+        raise ValueError(f"Reserved leaves ({l_x}) cannot be more than spine ports ({p_s})")
     pairs = floor((p_s - l_x) / 2)
     return pairs, pairs * s
 
 
 def bisection(n_leaves, n_u, b_u):
-    """Equation (6): B = (N / 2) * n_u * b_u."""
-    return (n_leaves / 2) * n_u * b_u
+    """Equation (6): B = (N / 2) * n_u * b_u, for an even number of identical leaves.
+    An odd count is rounded down to the largest even number of leaves."""
+    _count("Leaves", n_leaves)
+    _count("Uplinks", n_u, minimum=1)
+    _positive("Uplink speed", b_u)
+    return (n_leaves // 2) * n_u * b_u
 
 
 def ecmp_collision(k, m):
-    """Equation (7): probability that at least two of m flows hash
-    onto the same one of k paths (uniform, independent hashing)."""
+    """Equation (7): probability that at least two of m flows land on the same
+    one of k paths, with each flow placed on a path uniformly and independently.
+    Defined for 0 <= m <= k; the result is 1 when m > k."""
+    _count("Paths", k, minimum=1)
+    _count("Flows", m)
     if m > k:
         return 1.0
-    return 1 - factorial(k) / (factorial(k - m) * k ** m)
+    no_collision = 1.0
+    for i in range(m):
+        no_collision *= (k - i) / k
+    return 1 - no_collision
 
 
 def ecmp_expected_paths(k, m):
-    """Equation (8): expected paths with no flow (E_0), with one flow (E_1),
+    """Equation (8): expected paths with no flow (E_0), with exactly one flow (E_1),
     and with two or more flows (k - E_0 - E_1)."""
+    _count("Paths", k, minimum=1)
+    _count("Flows", m)
+    if m == 0:
+        return float(k), 0.0, 0.0
     e0 = k * (1 - 1 / k) ** m
     e1 = m * (1 - 1 / k) ** (m - 1)
     return e0, e1, k - e0 - e1
 
 
 def availability_parallel(a):
-    """Equation (9): A = 1 - (1 - a)^2, two independent paths."""
+    """Equation (9): A = 1 - (1 - a)^2, two paths that fail independently."""
+    _probability("Path availability", a)
     return 1 - (1 - a) ** 2
 
 
 def availability_shared(a, a_c):
-    """Equation (10): A = a_c * [1 - (1 - a)^2], two paths sharing a component."""
+    """Equation (10): A = a_c * [1 - (1 - a)^2].
+    a is the availability of the part of each path that is not shared,
+    a_c the availability of the shared component."""
+    _probability("Shared component availability", a_c)
     return a_c * availability_parallel(a)
 
 
 def downtime_minutes(a):
+    _probability("Availability", a)
     return (1 - a) * MINUTES_PER_YEAR
 
 
-def vxlan_fabric_mtu(server_mtu):
-    """Minimum fabric MTU for VXLAN: +50 bytes (IPv4 outer), +70 bytes (IPv6 outer)."""
-    return server_mtu + 50, server_mtu + 70
+def vxlan_underlay_mtu(inner_ip_mtu, inner_vlan_tags=0):
+    """Minimum underlay IP MTU for VXLAN: inner IP packet + inner Ethernet header (14)
+    + 4 per inner VLAN tag kept + VXLAN (8) + UDP (8) + outer IPv4 (20) or IPv6 (40)."""
+    _count("Inner IP MTU", inner_ip_mtu, minimum=1)
+    _count("Inner VLAN tags", inner_vlan_tags)
+    base = inner_ip_mtu + 14 + 4 * inner_vlan_tags + 8 + 8
+    return base + 20, base + 40
 
 
 # ---------------------------------------------------------------------------
@@ -112,29 +177,34 @@ def r2(x):
 
 
 def ratio(r):
-    return f"{r:.2f}:1"
+    return "isolated" if r is None else f"{r:.2f}:1"
+
+
+def gbps(x):
+    return f"{x:,.0f}" if x == int(x) else f"{x:,.3f}".rstrip("0")
 
 
 def run_oversub(a):
-    down = a.server_ports * a.server_speed
-    up = a.uplinks * a.uplink_speed
     r = oversubscription(a.server_ports, a.server_speed, a.uplinks, a.uplink_speed)
     print("Oversubscription, Equation (1)")
-    print(f"  Server-facing capacity : {down:,.0f} Gbps")
-    print(f"  Uplink capacity        : {up:,.0f} Gbps")
+    print(f"  Server-facing capacity : {gbps(a.server_ports * a.server_speed)} Gbps")
+    print(f"  Uplink capacity        : {gbps(a.uplinks * a.uplink_speed)} Gbps")
     print(f"  Oversubscription       : {ratio(r)}")
+    print("  Port capacity only. Whether a link congests depends on the traffic.")
     print()
 
 
 def run_failure(a):
+    if a.failed > a.uplinks:
+        raise ValueError(f"--failed ({a.failed}) cannot be more than --uplinks ({a.uplinks})")
     print("Oversubscription after failures, Equation (3)")
     print(f"  {'Failed':>6}  {'Uplink capacity':>16}  {'Ratio':>8}  {'Capacity lost':>13}")
     for f in range(0, a.failed + 1):
         r = oversubscription_after_failure(a.server_ports, a.server_speed, a.uplinks, a.uplink_speed, f)
         cap = (a.uplinks - f) * a.uplink_speed
         lost = f / a.uplinks * 100
-        print(f"  {f:>6}  {cap:>11,.0f} Gbps  {ratio(r):>8}  {lost:>12.1f}%")
-    print("  Assumes ECMP spreads traffic evenly over the remaining uplinks.")
+        print(f"  {f:>6}  {gbps(cap):>11} Gbps  {ratio(r):>8}  {lost:>12.1f}%")
+    print("  Port capacity only. Uneven hashing can still congest a surviving uplink.")
     print()
 
 
@@ -146,24 +216,24 @@ def run_twotier(a):
     print(f"  Leaves kept for border/service: {a.reserved_leaves}")
     print(f"  Maximum leaf pairs            : {pairs}")
     print(f"  Maximum dual-homed servers    : {servers:,}")
-    if a.uplinks and a.uplink_speed:
-        b = bisection(leaves, a.uplinks, a.uplink_speed)
-        print(f"  Spines (one per leaf uplink)  : {a.uplinks}")
-        print(f"  Bisection, {leaves} compute leaves: {b / 1000:,.1f} Tbps per direction")
-    print("  Valid only if every leaf has the same uplinks, connects once to each spine,")
-    print("  and all fabric links run at the same speed.")
+    b = bisection(leaves, a.uplinks, a.uplink_speed)
+    print(f"  Spines (one per leaf uplink)  : {a.uplinks}")
+    print(f"  Bisection, {leaves} compute leaves: {b / 1000:,.1f} Tbps per direction")
+    print("  Port-count bound only. Valid if every leaf has the same uplinks, connects once")
+    print("  to each spine, and all fabric links run at the same speed.")
     print()
 
 
 def run_ecmp(a):
     k = a.paths
-    print(f"Large flows hashed onto {k} paths, Equations (7) and (8)")
+    print(f"Large flows placed on {k} paths, Equations (7) and (8)")
     print(f"  {'Flows':>5}  {'P(two share)':>12}  {'No flow':>8}  {'One flow':>9}  {'Two or more':>11}")
     for m in a.flows:
         p = ecmp_collision(k, m)
         e0, e1, e2 = ecmp_expected_paths(k, m)
         print(f"  {m:>5}  {p:>12.3f}  {r2(e0):>8}  {r2(e1):>9}  {r2(e2):>11}")
-    print("  Assumes every flow is the same size and is hashed independently.")
+    print("  Assumes each flow picks a path uniformly and independently. Values are averages,")
+    print("  rounded separately, so a row may not add up exactly to the number of paths.")
     print()
 
 
@@ -175,21 +245,24 @@ def run_availability(a):
     print(f"  One path                        : {single:.6f}  ({downtime_minutes(single):,.1f} min/year)")
     print(f"  Two independent paths           : {indep:.6f}  ({downtime_minutes(indep):,.1f} min/year)")
     print(f"  Two paths, shared component {a.shared}: {shared:.6f}  ({downtime_minutes(shared):,.1f} min/year)")
-    print("  Illustrative values only. Valid only for components that fail independently.")
+    print("  Illustrative values, 365.25-day year. Only for components that fail independently.")
     print()
 
 
 def run_utilization(a):
     rho = utilization(a.demand, a.capacity)
     print("Utilization, Equation (2)")
-    print(f"  Demand {a.demand:,} Gbps on {a.capacity:,} Gbps = {rho * 100:.1f}%")
+    print(f"  Expected load {gbps(a.demand)} Gbps on {gbps(a.capacity)} Gbps = {rho * 100:.1f}%")
+    if rho > 1:
+        print("  More traffic is offered than the capacity can carry: expect queuing and loss.")
     print()
 
 
 def run_mtu(a):
-    v4, v6 = vxlan_fabric_mtu(a.server_mtu)
-    print("VXLAN fabric MTU")
-    print(f"  Server MTU {a.server_mtu} bytes -> fabric MTU at least {v4} (IPv4 outer) or {v6} (IPv6 outer)")
+    v4, v6 = vxlan_underlay_mtu(a.server_mtu, a.inner_vlan_tags)
+    print("VXLAN underlay MTU, Section 4.7")
+    print(f"  Inner IP MTU {a.server_mtu} bytes, {a.inner_vlan_tags} inner VLAN tag(s)")
+    print(f"  Underlay IP MTU at least {v4} (IPv4 outer) or {v6} (IPv6 outer)")
     print()
 
 
@@ -197,12 +270,13 @@ def run_all(_):
     """Reproduce every example from Part 1."""
     leaf = dict(server_ports=48, server_speed=100, uplinks=8, uplink_speed=400)
     run_oversub(argparse.Namespace(**leaf))
+    run_utilization(argparse.Namespace(demand=8, capacity=400))
     run_failure(argparse.Namespace(**leaf, failed=2))
     run_twotier(argparse.Namespace(spine_ports=128, reserved_leaves=4, servers_per_pair=48,
                                    uplinks=8, uplink_speed=400))
     run_ecmp(argparse.Namespace(paths=8, flows=[2, 3, 4, 8]))
     run_availability(argparse.Namespace(path=0.999, shared=0.9995))
-    run_mtu(argparse.Namespace(server_mtu=9000))
+    run_mtu(argparse.Namespace(server_mtu=9000, inner_vlan_tags=0))
 
 
 # ---------------------------------------------------------------------------
@@ -254,15 +328,19 @@ def main():
     p.add_argument("--capacity", type=float, required=True, help="capacity in Gbps")
     p.set_defaults(func=run_utilization)
 
-    p = sub.add_parser("mtu", help="minimum fabric MTU for VXLAN")
-    p.add_argument("--server-mtu", type=int, default=9000, help="server MTU in bytes (default 9000)")
+    p = sub.add_parser("mtu", help="minimum underlay IP MTU for VXLAN")
+    p.add_argument("--server-mtu", type=int, default=9000, help="inner IP MTU in bytes (default 9000)")
+    p.add_argument("--inner-vlan-tags", type=int, default=0, help="inner VLAN tags kept in the frame (default 0)")
     p.set_defaults(func=run_mtu)
 
     args = parser.parse_args()
-    if args.command is None:
-        run_all(args)
-    else:
-        args.func(args)
+    try:
+        if args.command is None:
+            run_all(args)
+        else:
+            args.func(args)
+    except ValueError as err:
+        parser.error(str(err))
 
 
 if __name__ == "__main__":

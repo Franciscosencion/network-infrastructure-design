@@ -1,7 +1,13 @@
 ---
-# Compare what is running on each device with what the source of truth says.
-# Nothing is changed: the play runs in check mode and only shows differences.
+# Compare what is running on each device with freshly generated configurations.
+# Nothing is changed on the devices: the comparison runs in check mode.
+# It covers the configuration lines the templates manage; lines that exist only
+# on the device may not show up, depending on the platform.
+# Run it from a scheduler or a CI job to make it regular.
 #   ansible-playbook playbooks/drift.yml --limit site_ieork01
+
+- name: Generate fresh configurations from the current source of truth
+  ansible.builtin.import_playbook: build.yml
 
 - name: Detect configuration drift
   hosts: all
@@ -14,7 +20,7 @@
         config: "{{ lookup('ansible.builtin.file', build_dir ~ '/' ~ inventory_hostname ~ '.cfg') }}"
       register: drift
 
-    - name: Report devices that have drifted
-      ansible.builtin.debug:
-        msg: "{{ inventory_hostname }} differs from the source of truth"
+    - name: Fail if the device differs from the source of truth
+      ansible.builtin.fail:
+        msg: "{{ inventory_hostname }} differs from the source of truth. Reconcile it through Git."
       when: drift.changed

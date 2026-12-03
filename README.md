@@ -10,6 +10,8 @@ All results are theoretical calculations based on the values you enter. Units ar
 
 Python 3.8 or later. No extra packages are needed.
 
+Downtime is calculated with a 365.25-day year.
+
 ## Part 1: Design approach, principles and naming
 
 `netdesign_calc.py` covers the calculations from Section 4 of Part 1.
@@ -30,7 +32,7 @@ Then try it with your own numbers:
 | `twotier` | Size limits and bisection of a two-tier spine-leaf fabric | Equations (4) to (6) |
 | `ecmp` | How large flows land on equal-cost paths | Equations (7) and (8) |
 | `availability` | Parallel paths, with and without a shared component | Equations (9) and (10) |
-| `mtu` | Minimum fabric MTU for VXLAN | Section 4.7 |
+| `mtu` | Minimum underlay IP MTU for VXLAN | Section 4.7 |
 
 Examples:
 
@@ -44,7 +46,13 @@ python3 netdesign_calc.py utilization --demand 8 --capacity 400
 python3 netdesign_calc.py mtu --server-mtu 9000
 ```
 
-Add `--help` after any command to see all of its options.
+Add `--help` after any command to see all of its options. Invalid input, such as more failed uplinks than uplinks, is rejected with a message.
+
+The tests check every example from the article and the edge cases:
+
+```
+python3 -m unittest discover -s tests
+```
 
 ## Part 1: Branch automation example
 

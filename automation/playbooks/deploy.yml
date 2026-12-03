@@ -1,30 +1,70 @@
 ---
-# Push the generated configurations, side A first, then side B.
-# Always run with --check --diff first and review the differences.
+# Validate, build, then push the configurations, side A first, then side B.
+# One site at a time. Always run with --check --diff first and review the differences.
 #   ansible-playbook playbooks/deploy.yml --limit site_ieork01 --check --diff
 #   ansible-playbook playbooks/deploy.yml --limit site_ieork01
+#
+# What stops the run: a task that fails, including a failed health check.
+# Health checks only see what they test, so choose them carefully for your platform.
+# backup: true keeps a copy of the previous configuration. Restoring it, and
+# whether the change is saved to startup, depends on the platform.
 
-- name: Sort devices by side, using the number in the hostname
+- name: Validate and build from the current source of truth
+  ansible.builtin.import_playbook: build.yml
+
+- name: Check the deployment can run, and sort devices by side
   hosts: all
   gather_facts: false
-  connection: local
+  vars:
+    ansible_connection: local
   tasks:
-    - name: Create the side_A and side_B groups
+    - name: One site at a time, a real platform, and health checks defined
+      ansible.builtin.assert:
+        that:
+          - (ansible_play_hosts_all | map('extract', hostvars, 'site_code') | unique | length == 1)
+            or (allow_multi_site | default(false) | bool)
+          - ansible_network_os != 'generic'
+          - health_checks | length > 0
+        fail_msg: >-
+          Limit the run to one site (--limit site_<code>), set ansible_network_os to your platform,
+          adapt the templates, and define health_checks for each role before deploying.
+        quiet: true
+
+    - name: Create the side_A and side_B groups from the device number
       ansible.builtin.group_by:
         key: "side_{{ device_side }}"
 
 # If any side A device fails, any_errors_fatal stops the whole run,
-# so side B is never touched while side A is in a bad state.
+# so side B is not changed.
 - name: Deploy side A
   hosts: side_A
   gather_facts: false
   serial: 1
   any_errors_fatal: true
   tasks:
+    - name: Health check before the change
+      ansible.builtin.include_tasks: tasks/health_check.yml
+      when: not ansible_check_mode
+
     - name: Apply configuration
       ansible.netcommon.cli_config:
         config: "{{ lookup('ansible.builtin.file', build_dir ~ '/' ~ inventory_hostname ~ '.cfg') }}"
         backup: true
+
+    - name: Health check after the change
+      ansible.builtin.include_tasks: tasks/health_check.yml
+      when: not ansible_check_mode
+
+- name: Confirm side A before touching side B
+  hosts: side_B[0]
+  gather_facts: false
+  tasks:
+    - name: Wait for the operator to confirm the site is healthy
+      ansible.builtin.pause:
+        prompt: "Side A is done. Check the site, then press Enter to continue with side B, or Ctrl+C then A to stop"
+      when:
+        - not ansible_check_mode
+        - not (auto_approve | default(false) | bool)
 
 - name: Deploy side B
   hosts: side_B
@@ -32,7 +72,15 @@
   serial: 1
   any_errors_fatal: true
   tasks:
+    - name: Health check before the change
+      ansible.builtin.include_tasks: tasks/health_check.yml
+      when: not ansible_check_mode
+
     - name: Apply configuration
       ansible.netcommon.cli_config:
         config: "{{ lookup('ansible.builtin.file', build_dir ~ '/' ~ inventory_hostname ~ '.cfg') }}"
         backup: true
+
+    - name: Health check after the change
+      ansible.builtin.include_tasks: tasks/health_check.yml
+      when: not ansible_check_mode

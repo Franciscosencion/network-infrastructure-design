@@ -10,3 +10,9 @@ template_name: wan_router.j2
 vrrp_group: 1
 vrrp_priority_side_a: 110
 vrrp_priority_side_b: 100
+
+# Commands run before and after each change by deploy.yml, and the text each
+# output must contain. Fill these in for your platform: deploy.yml refuses
+# to run while this list is empty. For example:
+#   - { command: "show vrrp", expect: "..." }
+health_checks: []
