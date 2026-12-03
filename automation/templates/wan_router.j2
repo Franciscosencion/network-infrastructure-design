@@ -1,0 +1,44 @@
+{# WAN router template, compact-format branch sites.
+   Generic syntax: adapt the statements to your platform. #}
+! {{ inventory_hostname }} | {{ site_name }} | {{ branch_class }} branch | side {{ device_side }}
+! Generated from the source of truth. Do not edit on the device.
+!
+hostname {{ inventory_hostname }}
+domain-name {{ domain_name }}
+!
+{% for server in ntp_servers %}
+ntp server {{ server }} vrf {{ mgmt_vrf }}
+{% endfor %}
+{% for server in syslog_servers %}
+logging host {{ server }} vrf {{ mgmt_vrf }}
+{% endfor %}
+{% for server in dns_servers %}
+name-server {{ server }} vrf {{ mgmt_vrf }}
+{% endfor %}
+!
+{% for vrf in vlans | map(attribute='vrf') | unique %}
+vrf {{ vrf }}
+{% endfor %}
+!
+interface mgmt0
+  vrf {{ mgmt_vrf }}
+  ip address {{ mgmt_ip }}
+!
+{% for link in (links + (site_links | default([]))) if link.a == role_code ~ '%02d' % device_number %}
+interface {{ link.a_port }}
+  description to {{ site_code }}-{{ link.b }} {{ link.b_port }}
+  switchport mode trunk
+  switchport trunk allowed vlan {{ vlans | map(attribute='id') | join(',') }}
+!
+{% endfor %}
+{% set priority = vrrp_priority_side_a if device_side == 'A' else vrrp_priority_side_b %}
+{% for vlan in vlans %}
+{% set subnet = subnets[vlan.name] %}
+interface vlan{{ vlan.id }}
+  description {{ vlan.name }}
+  vrf {{ vlan.vrf }}
+  ip address {{ subnet | nth_host(gateway_host + router_host_offset + (device_number | int) - 1) }}
+  vrrp {{ vrrp_group }} address {{ subnet | nth_address(gateway_host) }}
+  vrrp {{ vrrp_group }} priority {{ priority }}
+!
+{% endfor %}

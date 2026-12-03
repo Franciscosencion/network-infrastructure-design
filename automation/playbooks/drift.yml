@@ -1,0 +1,20 @@
+---
+# Compare what is running on each device with what the source of truth says.
+# Nothing is changed: the play runs in check mode and only shows differences.
+#   ansible-playbook playbooks/drift.yml --limit site_ieork01
+
+- name: Detect configuration drift
+  hosts: all
+  gather_facts: false
+  check_mode: true
+  diff: true
+  tasks:
+    - name: Compare running configuration with the generated one
+      ansible.netcommon.cli_config:
+        config: "{{ lookup('ansible.builtin.file', build_dir ~ '/' ~ inventory_hostname ~ '.cfg') }}"
+      register: drift
+
+    - name: Report devices that have drifted
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }} differs from the source of truth"
+      when: drift.changed

@@ -1,0 +1,13 @@
+# Cork branch, site 01.
+# Only the values that are unique to this site live here.
+
+site_name: Cork
+site_ipv4_block: 10.64.16.0/20
+
+subnets:
+  corp-users: 10.64.16.0/23
+  corp-voice: 10.64.18.0/24
+  iot:        10.64.19.0/24
+  infra:      10.64.20.0/24
+
+mgmt_subnet: 10.250.16.0/24

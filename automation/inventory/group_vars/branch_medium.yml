@@ -1,0 +1,35 @@
+# Template for every medium branch.
+# This file is the same for Cork, Dallas or any new medium branch.
+# Only the site file (group_vars/site_<code>.yml) changes between sites.
+
+branch_class: medium
+
+# VLANs and the VRF each one belongs to.
+vlans:
+  - { id: 10, name: corp-users, vrf: corp }
+  - { id: 20, name: corp-voice, vrf: corp }
+  - { id: 30, name: iot,        vrf: iot }
+  - { id: 99, name: infra,      vrf: infra }
+
+# Cabling plan. Every medium branch is cabled the same way.
+# Device names are role and number only, the site code is added per site.
+links:
+  - { a: wr01, a_port: eth3, b: as01, b_port: eth49 }
+  - { a: wr01, a_port: eth4, b: as02, b_port: eth49 }
+  - { a: wr02, a_port: eth3, b: as01, b_port: eth50 }
+  - { a: wr02, a_port: eth4, b: as02, b_port: eth50 }
+
+# Access ports on each access switch.
+access_ports:
+  first: 1
+  last: 44
+  vlan: 10
+  voice_vlan: 20
+
+# Gateway addressing inside each subnet:
+#   .1 virtual gateway (VRRP), .2 wr01 (side A), .3 wr02 (side B)
+gateway_host: 1
+router_host_offset: 1
+
+# A site that grows beyond the template adds its extra links in its own
+# site file as site_links, in the same format as links above.

@@ -1,0 +1,12 @@
+# Settings for every WAN router, at every site.
+
+# Set this to your platform, for example the network_os your Ansible
+# collection expects. The templates in this example use a generic syntax
+# and must be adapted to that platform before deploying.
+ansible_network_os: generic
+ansible_connection: ansible.netcommon.network_cli
+
+template_name: wan_router.j2
+vrrp_group: 1
+vrrp_priority_side_a: 110
+vrrp_priority_side_b: 100

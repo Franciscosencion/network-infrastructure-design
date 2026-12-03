@@ -46,6 +46,10 @@ python3 netdesign_calc.py mtu --server-mtu 9000
 
 Add `--help` after any command to see all of its options.
 
+## Part 1: Branch automation example
+
+The `automation` folder is the Ansible example from Section 6 of Part 1. It builds the medium branch template for Cork and Dallas from one set of templates, validates the source of truth, generates the configurations and deploys them side A first. See [automation/README.md](automation/README.md).
+
 ## Coming next
 
 New calculations will be added here as each part of the series is published, starting with campus port counts, traffic demand and capacity after failures in Part 2.

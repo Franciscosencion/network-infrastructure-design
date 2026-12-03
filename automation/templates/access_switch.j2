@@ -1,0 +1,43 @@
+{# Access switch template, compact-format branch sites.
+   Generic syntax: adapt the statements to your platform. #}
+! {{ inventory_hostname }} | {{ site_name }} | {{ branch_class }} branch | side {{ device_side }}
+! Generated from the source of truth. Do not edit on the device.
+!
+hostname {{ inventory_hostname }}
+domain-name {{ domain_name }}
+!
+{% for server in ntp_servers %}
+ntp server {{ server }} vrf {{ mgmt_vrf }}
+{% endfor %}
+{% for server in syslog_servers %}
+logging host {{ server }} vrf {{ mgmt_vrf }}
+{% endfor %}
+{% for server in dns_servers %}
+name-server {{ server }} vrf {{ mgmt_vrf }}
+{% endfor %}
+!
+{% for vlan in vlans %}
+vlan {{ vlan.id }}
+  name {{ vlan.name }}
+{% endfor %}
+!
+interface mgmt0
+  vrf {{ mgmt_vrf }}
+  ip address {{ mgmt_ip }}
+!
+{% for port in range(access_ports.first, access_ports.last + 1) %}
+interface eth{{ port }}
+  description user access
+  switchport mode access
+  switchport access vlan {{ access_ports.vlan }}
+  switchport voice vlan {{ access_ports.voice_vlan }}
+  spanning-tree portfast
+!
+{% endfor %}
+{% for link in (links + (site_links | default([]))) if link.b == role_code ~ '%02d' % device_number %}
+interface {{ link.b_port }}
+  description to {{ site_code }}-{{ link.a }} {{ link.a_port }}
+  switchport mode trunk
+  switchport trunk allowed vlan {{ vlans | map(attribute='id') | join(',') }}
+!
+{% endfor %}

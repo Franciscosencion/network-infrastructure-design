@@ -1,0 +1,6 @@
+# Settings for every access switch, at every site.
+
+ansible_network_os: generic
+ansible_connection: ansible.netcommon.network_cli
+
+template_name: access_switch.j2

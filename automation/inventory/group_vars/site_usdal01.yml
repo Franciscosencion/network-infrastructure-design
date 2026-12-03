@@ -1,0 +1,13 @@
+# Dallas branch, site 01.
+# Same template as Cork, only the site values change.
+
+site_name: Dallas
+site_ipv4_block: 10.64.32.0/20
+
+subnets:
+  corp-users: 10.64.32.0/23
+  corp-voice: 10.64.34.0/24
+  iot:        10.64.35.0/24
+  infra:      10.64.36.0/24
+
+mgmt_subnet: 10.250.32.0/24

@@ -1,0 +1,24 @@
+---
+# Generate the configuration of every device from the templates.
+# Runs on the control node only, no device is contacted.
+#   ansible-playbook playbooks/build.yml
+#   ansible-playbook playbooks/build.yml --limit site_ieork01
+
+- name: Generate device configurations
+  hosts: all
+  gather_facts: false
+  connection: local
+
+  tasks:
+    - name: Create the build directory
+      ansible.builtin.file:
+        path: "{{ build_dir }}"
+        state: directory
+        mode: "0755"
+      run_once: true
+
+    - name: Render the template for each device
+      ansible.builtin.template:
+        src: "../templates/{{ template_name }}"
+        dest: "{{ build_dir }}/{{ inventory_hostname }}.cfg"
+        mode: "0644"
