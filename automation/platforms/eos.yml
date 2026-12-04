@@ -1,0 +1,32 @@
+# Arista EOS settings for the branch example.
+# Pass this file as extra variables to run the playbooks against EOS devices:
+#   ansible-playbook playbooks/build.yml -e @platforms/eos.yml
+#
+# Extra variables take precedence over the inventory, so this one file switches
+# every device to EOS without editing the vendor-neutral group_vars.
+
+ansible_network_os: arista.eos.eos
+ansible_connection: ansible.netcommon.network_cli
+ansible_become: true
+ansible_become_method: enable
+
+# The EOS versions of the templates, picked by the role in the hostname.
+template_name: "eos/{{ eos_templates[role_code] }}"
+eos_templates:
+  wr: wan_router.j2
+  as: access_switch.j2
+
+# Health checks, run before and after each change by deploy.yml.
+# Each output must match the regular expression in expect.
+# They test what must be true both before and after a change: every device
+# sees its neighbors over LLDP, so the cabling plan holds and the links are up.
+# Checks of state the change itself creates, such as side A being the VRRP
+# master, only pass after the first build: add them once the site is running.
+health_checks: "{{ eos_health_checks[role_code] }}"
+eos_health_checks:
+  wr:
+    - command: show lldp neighbors
+      expect: "{{ site_code }}-as01[\\s\\S]*{{ site_code }}-as02"
+  as:
+    - command: show lldp neighbors
+      expect: "{{ site_code }}-wr01[\\s\\S]*{{ site_code }}-wr02"

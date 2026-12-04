@@ -9,6 +9,21 @@
 - name: Generate fresh configurations from the current source of truth
   ansible.builtin.import_playbook: build.yml
 
+- name: Check the comparison can run
+  hosts: all
+  gather_facts: false
+  vars:
+    ansible_connection: local
+  tasks:
+    - name: A real platform is set
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os != 'generic'
+        fail_msg: >-
+          Set ansible_network_os to your platform and adapt the templates before comparing
+          against devices, for example with -e @platforms/eos.yml.
+        quiet: true
+
 - name: Detect configuration drift
   hosts: all
   gather_facts: false
