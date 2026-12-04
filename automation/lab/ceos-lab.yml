@@ -1,0 +1,20 @@
+# Lab overrides for running the branch example on Arista cEOS containers.
+# Use together with platforms/eos.yml and with an inventory from your lab tool
+# that gives each device its SSH address, port and credentials:
+#   ansible-playbook playbooks/deploy.yml -i inventory/hosts.yml -i <lab-inventory>.yml \
+#     -e @platforms/eos.yml -e @lab/ceos-lab.yml --limit site_ieork01 --check --diff
+#
+# Nothing here belongs in a production run.
+
+# The lab tool owns the management interface and reaches each device through it,
+# so the templates leave Management0 alone instead of moving it into the mgmt VRF.
+eos_manage_mgmt: false
+
+# A cEOS container only has the Ethernet ports that are cabled in the lab.
+# The lab cables one test host to Ethernet1 of each access switch, so only that
+# port gets the user access profile.
+access_ports:
+  first: 1
+  last: 1
+  vlan: 10
+  voice_vlan: 20

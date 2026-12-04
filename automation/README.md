@@ -14,6 +14,8 @@ The templates use a generic configuration syntax so the example stays vendor neu
 
 deploy.yml refuses to run until steps 2 and 3 are done.
 
+An Arista EOS version is included, so you can see the whole workflow on a real platform. See [Running it on Arista EOS](#running-it-on-arista-eos).
+
 ## Layout
 
 ```
@@ -32,6 +34,11 @@ inventory/
 templates/
   wan_router.j2
   access_switch.j2
+  eos/                       the same two templates in Arista EOS syntax
+platforms/
+  eos.yml                    EOS settings, templates and health checks
+lab/
+  ceos-lab.yml               overrides for a lab of Arista cEOS containers
 filter_plugins/
   netcalc.py                 small IP address filters, standard library only
 playbooks/
@@ -75,3 +82,50 @@ Emergency changes made directly on a device should be rare, recorded, and copied
 4. Run validate.yml and build.yml, and review the generated files in build/.
 
 Nothing in the templates or in `branch_medium.yml` changes. To add a device to one site only, such as a third access switch, add it to the site and role groups, give it a host_vars file, and add its links to the site file as `site_links`. Check the router ports you use are free.
+
+## Running it on Arista EOS
+
+`platforms/eos.yml` switches every device to EOS without touching the vendor-neutral files. Pass it as extra variables, which take precedence over the inventory:
+
+```
+ansible-playbook playbooks/build.yml -e @platforms/eos.yml
+ansible-playbook playbooks/deploy.yml -e @platforms/eos.yml --limit site_ieork01 --check --diff
+```
+
+It sets `ansible_network_os` to `arista.eos.eos`, picks the templates in `templates/eos/`, and defines the health checks. The EOS templates use the same data as the generic ones, so the inventory and `branch_medium.yml` stay as they are. Two differences in syntax are worth knowing:
+
+- A user port that carries data and voice is a phone trunk on EOS: data untagged as the native VLAN, voice tagged as the phone VLAN.
+- `spanning-tree mode rapid` becomes rapid-pvst, and the root bridge priority is set per VLAN.
+
+The health checks confirm that each device sees its neighbors over LLDP, which holds before and after every change and proves the cabling plan. Checks of state the change creates, such as side A being the VRRP master, only pass once the site is built, so add them after the first deployment.
+
+requirements.yml includes the EOS collection:
+
+```
+ansible-galaxy collection install -r requirements.yml
+```
+
+## Trying it in a lab
+
+You can run the whole workflow against Arista cEOS containers before touching a real site. Build the Cork branch in your lab tool with the same names and cabling as `branch_medium.yml`: two WAN routers, two access switches, the four links between them, and a test host on Ethernet1 of each access switch. Give the devices only management access, not a configuration, and export an Ansible inventory from the lab tool that sets each device's address, port and credentials.
+
+Then pass both inventories, the EOS settings and the lab overrides:
+
+```
+LAB="-i inventory/hosts.yml -i ~/ieork01-inventory.yml -e @platforms/eos.yml -e @lab/ceos-lab.yml"
+ansible-playbook playbooks/validate.yml $LAB --limit site_ieork01
+ansible-playbook playbooks/deploy.yml $LAB --limit site_ieork01 --check --diff
+ansible-playbook playbooks/deploy.yml $LAB --limit site_ieork01
+ansible-playbook playbooks/drift.yml $LAB --limit site_ieork01
+```
+
+The lab inventory's per-device address and port take precedence over the management address in `host_vars`, so Ansible reaches the containers without changing the source of truth. `lab/ceos-lab.yml` leaves the management interface to the lab tool and applies the user access profile to Ethernet1 only, because a container only has the ports that are cabled. Always pass `--limit site_ieork01`: the lab inventory can also list the test hosts, which are not part of the branch.
+
+To see the result, give the test host behind ieork01-as01 an address in corp-users and ping the gateway:
+
+```
+ip addr add 10.64.16.101/23 dev eth1
+ping -c 3 10.64.16.1
+```
+
+Then make a change by hand on a device and run drift.yml again: it fails and shows the difference.
