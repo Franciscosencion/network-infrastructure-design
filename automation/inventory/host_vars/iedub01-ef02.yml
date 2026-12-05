@@ -1,0 +1,7 @@
+# Only what is unique to this one device.
+mgmt_ip: 10.250.65.42/24
+loopback: 10.65.255.6/32
+routed_ports:
+- {port: eth1, ip: 10.65.253.2/29, to: 'iedub01-es02 eth1 (internet edge, VLAN 100)'}
+- {port: eth3, ip: 10.65.254.4/31, to: iedub01-cs01 eth8, ospf: true}
+- {port: eth4, ip: 10.65.254.6/31, to: iedub01-cs02 eth8, ospf: true}

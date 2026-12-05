@@ -18,7 +18,13 @@
     role_groups:
       wr: wan_router
       as: access_switch
-    all_links: "{{ links + (site_links | default([])) }}"
+      cs: core_switch
+      ef: external_firewall
+      es: external_switch
+      er: external_router
+    branch: "{{ 'branch_medium' in group_names }}"
+    campus: "{{ 'campus' in group_names }}"
+    all_links: "{{ (links + (site_links | default([]))) if branch else [] }}"
 
   tasks:
     - name: Hostname follows the naming standard
@@ -44,7 +50,7 @@
         fail_msg: "{{ mgmt_ip }} is not inside {{ mgmt_subnet }}"
         quiet: true
 
-    - name: Links go from a WAN router (a) to an access switch (b) at this site
+    - name: Links go from a WAN router (a) to an access switch (b) at this site (branch)
       ansible.builtin.assert:
         that:
           - item.a[:2] == 'wr'
@@ -55,7 +61,7 @@
         quiet: true
       loop: "{{ all_links }}"
 
-    - name: No port is used twice, and no link uses a user access port
+    - name: No port is used twice, and no link uses a user access port (branch)
       vars:
         endpoints: >-
           {{ all_links | map(attribute='a') | zip(all_links | map(attribute='a_port')) | map('join', ':') | list
@@ -67,6 +73,18 @@
           - all_links | map(attribute='b_port') | intersect(user_ports) | length == 0
         fail_msg: "A port is used twice, or a link uses a user access port, at {{ site_code }}"
         quiet: true
+      when: branch
+
+    - name: Loopback and routed ports sit in the site's pools (campus)
+      vars:
+        routed_ips: "{{ routed_ports | default([]) | map(attribute='ip') | list }}"
+      ansible.builtin.assert:
+        that:
+          - loopback is not defined or loopback | address_in(subnets.loopbacks)
+          - routed_ips | map('address_in', site_ipv4_block) | select('equalto', false) | list | length == 0
+        fail_msg: "{{ inventory_hostname }}: loopback or a routed port is outside the pools of {{ site_code }}"
+        quiet: true
+      when: campus
 
     - name: Site subnets fit inside the site block and do not overlap
       ansible.builtin.assert:

@@ -1,0 +1,14 @@
+# Only what is unique to this one device.
+mgmt_ip: 10.250.65.22/24
+loopback: 10.65.255.2/32
+routed_ports:
+- {port: eth5, ip: 10.65.254.17/31, to: iedub01-wr01 eth4, ospf: true}
+- {port: eth6, ip: 10.65.254.23/31, to: iedub01-wr02 eth4, ospf: true}
+- {port: eth7, ip: 10.65.254.3/31, to: iedub01-ef01 eth4, ospf: true}
+- {port: eth8, ip: 10.65.254.7/31, to: iedub01-ef02 eth4, ospf: true}
+port_channels:
+- {id: 1000, to: MLAG peer-link, members: [eth1, eth2], peer_link: true}
+- {id: 1, to: iedub01-as01, members: [eth3], mlag: 1}
+- {id: 2, to: iedub01-as02, members: [eth4], mlag: 2}
+mlag: {peer: iedub01-cs01, address: 10.65.254.25/31, peer_address: 10.65.254.24, l3_address: 10.65.254.27/31}
+svi_host: 3

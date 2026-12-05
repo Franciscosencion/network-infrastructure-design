@@ -1,0 +1,17 @@
+# Dublin campus, site 01.
+site_name: Dublin
+site_ipv4_block: 10.65.0.0/16  # advertised to the WAN as one summary
+
+subnets:
+  corp-users: 10.65.0.0/23
+  corp-voice: 10.65.2.0/24
+  iot: 10.65.3.0/24
+  infra: 10.65.4.0/24
+  edge: 10.65.253.0/29         # internet edge VLAN: firewalls, then external routers
+  p2p: 10.65.254.0/24          # a /31 per routed link
+  loopbacks: 10.65.255.0/24
+
+mgmt_subnet: 10.250.65.0/24
+
+bgp_asn: 65101                 # WAN routers
+internet_asn: 65201            # external routers and the primary firewall

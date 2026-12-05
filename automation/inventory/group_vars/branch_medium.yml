@@ -48,3 +48,5 @@ stp_priority_side_b: 8192
 
 # A site that grows beyond the template adds its extra links in its own
 # site file as site_links, in the same format as links above.
+
+site_type: branch_medium
