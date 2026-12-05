@@ -1,0 +1,7 @@
+# Only what is unique to this one device.
+mgmt_ip: 10.250.65.52/24
+port_channels:
+- {id: 1, to: iedub01-es01, members: [eth47, eth48]}
+edge_ports:
+- {port: eth1, to: iedub01-ef02 eth1}
+- {port: eth2, to: iedub01-er02 eth1}

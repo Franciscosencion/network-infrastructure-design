@@ -1,0 +1,11 @@
+# Only what is unique to this one device.
+mgmt_ip: 10.250.65.41/24
+loopback: 10.65.255.5/32
+routed_ports:
+- {port: eth1, ip: 10.65.253.1/29, to: 'iedub01-es01 eth1 (internet edge, VLAN 100)'}
+- {port: eth3, ip: 10.65.254.0/31, to: iedub01-cs01 eth7, ospf: true}
+- {port: eth4, ip: 10.65.254.2/31, to: iedub01-cs02 eth7, ospf: true}
+bgp_neighbors:
+- {ip: 10.65.253.3, asn: 65201, description: iedub01-er01 internet router, site_summary_only: true}
+- {ip: 10.65.253.4, asn: 65201, description: iedub01-er02 internet router, site_summary_only: true}
+primary_firewall: true

@@ -1,0 +1,10 @@
+# Only what is unique to this one device.
+mgmt_ip: 10.250.65.11/24
+loopback: 10.65.255.3/32
+routed_ports:
+- {port: eth1, ip: 10.65.254.12/31, to: mpls-a eth1}
+- {port: eth3, ip: 10.65.254.14/31, to: iedub01-cs01 eth5, ospf: true}
+- {port: eth4, ip: 10.65.254.16/31, to: iedub01-cs02 eth5, ospf: true}
+bgp_neighbors:
+- {ip: 10.65.254.13, asn: 64512, description: mpls-a MPLS provider, site_summary_only: true}
+- {ip: 10.65.255.4, asn: 65101, description: iedub01-wr02 campus, update_source: Loopback0, next_hop_self: true}
