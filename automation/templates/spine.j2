@@ -1,0 +1,48 @@
+{# Spine template, routed underlay only.
+   Generic syntax: adapt the statements to your platform. #}
+! {{ inventory_hostname }} | {{ site_name }} | {{ fabric_class }} fabric | side {{ device_side }}
+! Generated from the source of truth. Do not edit on the device.
+!
+hostname {{ inventory_hostname }}
+domain-name {{ domain_name }}
+!
+vrf {{ mgmt_vrf }}
+{% for server in ntp_servers %}
+ntp server {{ server }} vrf {{ mgmt_vrf }}
+{% endfor %}
+{% for server in syslog_servers %}
+logging host {{ server }} vrf {{ mgmt_vrf }}
+{% endfor %}
+{% for server in dns_servers %}
+name-server {{ server }} vrf {{ mgmt_vrf }}
+{% endfor %}
+!
+interface mgmt0
+  vrf {{ mgmt_vrf }}
+  ip address {{ mgmt_ip }}
+!
+{% set loopback = loopback_pool | nth_address(loopback_offset.spn + device_number | int) %}
+interface loopback0
+  ip address {{ loopback }}/32
+!
+{% for leaf in site_leaves %}
+{% set n = leaf[-2:] | int %}
+{% set link = p2p_pool | p2p_link((n - 1) * leaf_uplinks + device_number | int - 1) %}
+interface eth{{ n }}
+  description to {{ leaf }} eth{{ leaf_uplink_base + device_number | int }}
+  mtu {{ underlay_ip_mtu }}
+  ip address {{ link[0] }}
+  bfd
+!
+{% endfor %}
+router bgp {{ bgp_asn }}
+  router-id {{ loopback }}
+  network {{ loopback }}/32
+{% for leaf in site_leaves %}
+{% set n = leaf[-2:] | int %}
+{% set link = p2p_pool | p2p_link((n - 1) * leaf_uplinks + device_number | int - 1) %}
+  neighbor {{ link[1].split('/')[0] }} remote-as {{ (asn_base | int) + leaf_asn_offset + n }}
+  neighbor {{ link[1].split('/')[0] }} description {{ leaf }}
+  neighbor {{ link[1].split('/')[0] }} bfd
+{% endfor %}
+!

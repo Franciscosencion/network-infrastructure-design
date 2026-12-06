@@ -1,0 +1,31 @@
+# Template for every small data center fabric.
+# Same file for Dublin, San Jose or any new site of this type.
+# Between sites, only the site file, the host files and the inventory entries change.
+#
+# Scope: the routed underlay between spines and leaves. Server ports, the
+# EVPN-VXLAN overlay and external connectivity are built in Part 2.
+
+fabric_class: small
+
+# Cabling rule. Nobody writes a cabling list: the ports come from the device numbers.
+#   leaf lefNN uplink to spine spnMM uses leaf port eth(48 + MM)
+#   spine spnMM downlink to leaf lefNN uses spine port eth(NN)
+leaf_server_ports: 48        # eth1 to eth48 face the servers
+leaf_uplink_base: 48         # eth49 goes to spn01, eth50 to spn02, ...
+leaf_uplinks: 8              # the most spines a leaf can connect to
+spine_ports: 32              # the most leaves a spine can connect to
+
+# Underlay addressing, carved from the site pools:
+#   loopback = host (offset + number) of the loopback pool
+#   each spine-leaf link is a /31, numbered (leaf - 1) * leaf_uplinks + (spine - 1)
+loopback_offset:
+  spn: 0                     # spn01 -> .1, spn02 -> .2
+  lef: 100                   # lef01 -> .101, lef02 -> .102
+
+# eBGP underlay as in RFC 7938: all spines share one AS, each leaf has its own.
+#   spine AS = asn_base, leaf AS = asn_base + 100 + leaf number
+leaf_asn_offset: 100
+
+# MTU. The underlay must carry a 9,000-byte server packet plus VXLAN (Part 1, Section 4.7).
+server_ip_mtu: 9000
+underlay_ip_mtu: 9100

@@ -19,28 +19,33 @@ def _network(subnet):
     return net
 
 
-def _usable_host(subnet, n):
-    """Host number n of a subnet, refusing the network and broadcast addresses
-    and anything outside the subnet."""
-    net = _network(subnet)
-    if int(n) != n:
-        raise AnsibleFilterError(f"Host number must be a whole number, got {n}")
-    n = int(n)
-    if not 1 <= n <= net.num_addresses - 2:
-        raise AnsibleFilterError(
-            f"Host {n} is not a usable address in {net} (usable 1 to {net.num_addresses - 2})")
-    return net, net.network_address + n
-
-
-def nth_host(subnet, n):
-    """nth_host('10.64.16.0/23', 1) -> '10.64.16.1/23'"""
-    net, addr = _usable_host(subnet, n)
-    return f"{addr}/{net.prefixlen}"
+def _whole(n, what):
+    if int(n) != n or int(n) < 0:
+        raise AnsibleFilterError(f"{what} must be a whole number of 0 or more, got {n}")
+    return int(n)
 
 
 def nth_address(subnet, n):
-    """nth_address('10.64.16.0/23', 1) -> '10.64.16.1'"""
-    return str(_usable_host(subnet, n)[1])
+    """nth_address('10.32.0.0/24', 101) -> '10.32.0.101'
+    Refuses the network and broadcast addresses and anything outside the subnet."""
+    net = _network(subnet)
+    n = _whole(n, "Host number")
+    if not 1 <= n <= net.num_addresses - 2:
+        raise AnsibleFilterError(
+            f"Host {n} is not a usable address in {net} (usable 1 to {net.num_addresses - 2})")
+    return str(net.network_address + n)
+
+
+def p2p_link(pool, index):
+    """The /31 number `index` of a pool, as [first address, second address].
+    p2p_link('10.32.1.0/24', 1) -> ['10.32.1.2/31', '10.32.1.3/31']
+    The spine takes the first address and the leaf the second."""
+    net = _network(pool)
+    index = _whole(index, "Link number")
+    if net.prefixlen > 31 or (index + 1) * 2 > net.num_addresses:
+        raise AnsibleFilterError(f"Link {index} does not fit in {net}")
+    first = net.network_address + 2 * index
+    return [f"{first}/31", f"{first + 1}/31"]
 
 
 def subnet_within(subnet, block):
@@ -67,12 +72,18 @@ def address_in(address, subnet):
     return addr in _network(subnet)
 
 
+def subnet_size(subnet):
+    """Number of addresses in a subnet."""
+    return _network(subnet).num_addresses
+
+
 class FilterModule(object):
     def filters(self):
         return {
-            "nth_host": nth_host,
             "nth_address": nth_address,
+            "p2p_link": p2p_link,
             "subnet_within": subnet_within,
             "subnets_overlap": subnets_overlap,
             "address_in": address_in,
+            "subnet_size": subnet_size,
         }

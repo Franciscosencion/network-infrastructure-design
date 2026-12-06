@@ -1,8 +1,8 @@
 ---
 # Validate, build, then push the configurations, side A first, then side B.
 # One site at a time. Always run with --check --diff first and review the differences.
-#   ansible-playbook playbooks/deploy.yml --limit site_ieork01 --check --diff
-#   ansible-playbook playbooks/deploy.yml --limit site_ieork01
+#   ansible-playbook playbooks/deploy.yml --limit site_iedub02 --check --diff
+#   ansible-playbook playbooks/deploy.yml --limit site_iedub02
 #
 # What stops the run: a task that fails, including a failed health check.
 # Health checks only see what they test, so choose them carefully for your platform.

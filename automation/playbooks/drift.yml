@@ -4,25 +4,10 @@
 # It covers the configuration lines the templates manage; lines that exist only
 # on the device may not show up, depending on the platform.
 # Run it from a scheduler or a CI job to make it regular.
-#   ansible-playbook playbooks/drift.yml --limit site_ieork01
+#   ansible-playbook playbooks/drift.yml --limit site_iedub02
 
 - name: Generate fresh configurations from the current source of truth
   ansible.builtin.import_playbook: build.yml
-
-- name: Check the comparison can run
-  hosts: all
-  gather_facts: false
-  vars:
-    ansible_connection: local
-  tasks:
-    - name: A real platform is set
-      ansible.builtin.assert:
-        that:
-          - ansible_network_os != 'generic'
-        fail_msg: >-
-          Set ansible_network_os to your platform and adapt the templates before comparing
-          against devices, for example with -e @platforms/eos.yml.
-        quiet: true
 
 - name: Detect configuration drift
   hosts: all

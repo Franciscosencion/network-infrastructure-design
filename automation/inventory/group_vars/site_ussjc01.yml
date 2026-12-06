@@ -1,0 +1,8 @@
+# San Jose data center. Only what is unique to this site.
+
+site_name: San Jose DC 1
+site_ipv4_block: 10.48.0.0/16
+loopback_pool: 10.48.0.0/24
+p2p_pool: 10.48.2.0/23
+mgmt_subnet: 10.250.80.0/24
+asn_base: 4200003000

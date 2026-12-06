@@ -1,0 +1,15 @@
+# Settings for every spine, at every site.
+
+# Set these for your platform. The templates use a generic syntax
+# and must be adapted to that platform before deploying.
+ansible_network_os: generic
+ansible_connection: ansible.netcommon.network_cli
+
+template_name: spine.j2
+bgp_asn: "{{ asn_base | int }}"
+
+# Commands run before and after each change by deploy.yml, and the text each
+# output must contain. Fill these in for your platform: deploy.yml refuses
+# to run while this list is empty. For example:
+#   - { command: "show bgp summary", expect: "..." }
+health_checks: []

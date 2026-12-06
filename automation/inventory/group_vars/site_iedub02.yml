@@ -1,0 +1,8 @@
+# Dublin data center. Only what is unique to this site.
+
+site_name: Dublin DC 2
+site_ipv4_block: 10.32.0.0/16
+loopback_pool: 10.32.0.0/24
+p2p_pool: 10.32.2.0/23
+mgmt_subnet: 10.250.64.0/24
+asn_base: 4200002000

@@ -1,0 +1,12 @@
+# Settings for every leaf, at every site.
+
+# Set these for your platform. The templates use a generic syntax
+# and must be adapted to that platform before deploying.
+ansible_network_os: generic
+ansible_connection: ansible.netcommon.network_cli
+
+template_name: leaf.j2
+bgp_asn: "{{ (asn_base | int) + leaf_asn_offset + (device_number | int) }}"
+
+# Same as for the spines: fill these in before deploy.yml will run.
+health_checks: []

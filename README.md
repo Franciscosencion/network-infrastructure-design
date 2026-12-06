@@ -1,8 +1,8 @@
 # Network Infrastructure Design
 
-Calculation scripts for the article series *Network Infrastructure Design for Enterprise and Data Center Environments*, by Francisco Sencion.
+Calculation scripts for the article series *Data Center Network Design*, by Francisco Sencion.
 
-The series walks through the design of an enterprise campus and a data center, step by step, from requirements to capacity and failure analysis. These scripts let you check the numbers in each article and run them again with your own values.
+The series walks through the design of a data center fabric for organizations that are not hyperscalers, step by step, from requirements to capacity, failure analysis and automation. These scripts let you check the numbers in each article and run them again with your own values.
 
 All results are theoretical calculations based on the values you enter. Units are decimal (1 Gbps = 10^9 bit/s), and capacity is always per direction.
 
@@ -42,7 +42,7 @@ python3 netdesign_calc.py failure --uplinks 8 --uplink-speed 400 --failed 3
 python3 netdesign_calc.py twotier --spine-ports 128 --reserved-leaves 4 --servers-per-pair 32
 python3 netdesign_calc.py ecmp --paths 8 --flows 2 4 8 16
 python3 netdesign_calc.py availability --path 0.999 --shared 0.9995
-python3 netdesign_calc.py utilization --demand 8 --capacity 400
+python3 netdesign_calc.py utilization --demand 960 --capacity 3200
 python3 netdesign_calc.py mtu --server-mtu 9000
 ```
 
@@ -54,13 +54,17 @@ The tests check every example from the article and the edge cases:
 python3 -m unittest discover -s tests
 ```
 
-## Part 1: Branch automation example
+## Part 1: Fabric automation example
 
-The `automation` folder is the Ansible example from Section 6 of Part 1. It builds the medium branch template for Cork and Dallas from one set of templates, validates the source of truth, generates the configurations and deploys them side A first. See [automation/README.md](automation/README.md).
+The `automation` folder is the Ansible example from Section 6 of Part 1. It builds the same small spine-leaf fabric in Dublin and San Jose from one set of templates. The cabling, addressing and BGP sessions all come from the device names and the site pools. It validates the source of truth, generates the configurations and deploys them side A first. See [automation/README.md](automation/README.md).
+
+## Branch and campus example
+
+The `campus` folder is a companion example for branch and campus sites: the medium branch template for Cork and Dallas, the Dublin campus, an Arista EOS version of the templates and a cEOS lab topology. See [campus/README.md](campus/README.md).
 
 ## Coming next
 
-New calculations will be added here as each part of the series is published, starting with campus port counts, traffic demand and capacity after failures in Part 2.
+New calculations will be added here as each part of the series is published.
 
 ## License
 

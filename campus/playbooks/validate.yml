@@ -1,0 +1,124 @@
+---
+# Check the source of truth before anything is generated or deployed.
+# Runs on the control node only: ansible_connection is forced to local,
+# so no device is contacted.
+#   ansible-playbook playbooks/validate.yml
+
+- name: Validate the source of truth, per device
+  hosts: all
+  gather_facts: false
+  vars:
+    ansible_connection: local
+    # Site: country (2) + location (3) + site number 01-99.
+    site_re: '[a-z]{2}[a-z2-9]{3}(0[1-9]|[1-9][0-9])'
+    number_re: '(0[1-9]|[1-9][0-9])'
+    full_format: '^{{ site_re }}-(b[0-9]f[0-9]{2}|h[0-9]r[0-9]{2})-[a-z]{3}{{ number_re }}$'
+    compact_format: '^{{ site_re }}-[a-z]{2}{{ number_re }}$'
+    site_group: "site_{{ site_code }}"
+    role_groups:
+      wr: wan_router
+      as: access_switch
+      cs: core_switch
+      ef: external_firewall
+      es: external_switch
+      er: external_router
+    branch: "{{ 'branch_medium' in group_names }}"
+    campus: "{{ 'campus' in group_names }}"
+    all_links: "{{ (links + (site_links | default([]))) if branch else [] }}"
+
+  tasks:
+    - name: Hostname follows the naming standard
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname is match(full_format) or inventory_hostname is match(compact_format)
+        fail_msg: "{{ inventory_hostname }} does not follow the naming standard"
+        quiet: true
+
+    - name: Device sits in its site group and in the group of its role
+      ansible.builtin.assert:
+        that:
+          - site_group in group_names
+          - role_code in role_groups
+          - role_groups[role_code] in group_names
+        fail_msg: "{{ inventory_hostname }} is missing from {{ site_group }} or from its role group"
+        quiet: true
+
+    - name: Management address sits in the site management subnet
+      ansible.builtin.assert:
+        that:
+          - mgmt_ip | address_in(mgmt_subnet)
+        fail_msg: "{{ mgmt_ip }} is not inside {{ mgmt_subnet }}"
+        quiet: true
+
+    - name: Links go from a WAN router (a) to an access switch (b) at this site (branch)
+      ansible.builtin.assert:
+        that:
+          - item.a[:2] == 'wr'
+          - item.b[:2] == 'as'
+          - (site_code ~ '-' ~ item.a) in groups[site_group]
+          - (site_code ~ '-' ~ item.b) in groups[site_group]
+        fail_msg: "Link {{ item.a }} {{ item.a_port }} - {{ item.b }} {{ item.b_port }} is not valid at {{ site_code }}"
+        quiet: true
+      loop: "{{ all_links }}"
+
+    - name: No port is used twice, and no link uses a user access port (branch)
+      vars:
+        endpoints: >-
+          {{ all_links | map(attribute='a') | zip(all_links | map(attribute='a_port')) | map('join', ':') | list
+             + all_links | map(attribute='b') | zip(all_links | map(attribute='b_port')) | map('join', ':') | list }}
+        user_ports: "{{ range(access_ports.first, access_ports.last + 1) | map('string') | map('regex_replace', '^', 'eth') | list }}"
+      ansible.builtin.assert:
+        that:
+          - endpoints | unique | length == endpoints | length
+          - all_links | map(attribute='b_port') | intersect(user_ports) | length == 0
+        fail_msg: "A port is used twice, or a link uses a user access port, at {{ site_code }}"
+        quiet: true
+      when: branch
+
+    - name: Loopback and routed ports sit in the site's pools (campus)
+      vars:
+        routed_ips: "{{ routed_ports | default([]) | map(attribute='ip') | list }}"
+      ansible.builtin.assert:
+        that:
+          - loopback is not defined or loopback | address_in(subnets.loopbacks)
+          - routed_ips | map('address_in', site_ipv4_block) | select('equalto', false) | list | length == 0
+        fail_msg: "{{ inventory_hostname }}: loopback or a routed port is outside the pools of {{ site_code }}"
+        quiet: true
+      when: campus
+
+    - name: Site subnets fit inside the site block and do not overlap
+      ansible.builtin.assert:
+        that:
+          - subnets.values() | list | map('subnet_within', site_ipv4_block) | select('equalto', false) | list | length == 0
+          - not (subnets.values() | list | subnets_overlap)
+        fail_msg: "Check the subnets of {{ site_code }}"
+        quiet: true
+
+    - name: VLANs are valid, unique and each one has a subnet
+      ansible.builtin.assert:
+        that:
+          - vlans | map(attribute='id') | select('lt', 2) | list | length == 0
+          - vlans | map(attribute='id') | select('gt', 4094) | list | length == 0
+          - vlans | map(attribute='id') | unique | length == vlans | length
+          - vlans | map(attribute='name') | unique | length == vlans | length
+          - vlans | map(attribute='name') | difference(subnets.keys() | list) | length == 0
+        fail_msg: "Check the VLANs and subnets of {{ site_code }}"
+        quiet: true
+
+- name: Validate the source of truth, across all sites
+  hosts: all
+  gather_facts: false
+  vars:
+    ansible_connection: local
+  tasks:
+    - name: Management addresses are unique and site blocks do not overlap
+      vars:
+        mgmt_ips: "{{ ansible_play_hosts_all | map('extract', hostvars, 'mgmt_ip') | map('split', '/') | map('first') | list }}"
+        site_blocks: "{{ ansible_play_hosts_all | map('extract', hostvars, 'site_ipv4_block') | unique | list }}"
+      ansible.builtin.assert:
+        that:
+          - mgmt_ips | unique | length == mgmt_ips | length
+          - not (site_blocks | subnets_overlap)
+        fail_msg: "Duplicate management address, or two sites with overlapping blocks"
+        quiet: true
+      run_once: true

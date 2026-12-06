@@ -15,12 +15,17 @@ dns_servers:
 
 mgmt_vrf: mgmt
 
-# Values taken from the hostname, so they never have to be typed by hand.
-# ieork01-wr01 -> site ieork01, role wr, number 01, side A
+# Read from the hostname, so nobody has to type them.
+# iedub02-h1r07-lef01 -> site iedub02, location h1r07, role lef, number 1, side A
 site_code: "{{ inventory_hostname.split('-')[0] }}"
+location_code: "{{ inventory_hostname.split('-')[1] }}"
 role_code: "{{ inventory_hostname.split('-')[-1][:-2] }}"
 device_number: "{{ inventory_hostname[-2:] | int }}"
 device_side: "{{ 'A' if (inventory_hostname[-2:] | int) % 2 == 1 else 'B' }}"
+
+# The other devices at the same site, by role.
+site_spines: "{{ groups['site_' ~ site_code] | select('search', '-spn[0-9]{2}$') | sort }}"
+site_leaves: "{{ groups['site_' ~ site_code] | select('search', '-lef[0-9]{2}$') | sort }}"
 
 # Ansible connects to the management address, so devices do not have to be in DNS.
 ansible_host: "{{ mgmt_ip.split('/')[0] }}"

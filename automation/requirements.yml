@@ -6,6 +6,3 @@ collections:
     version: ">=5.0.0"
   - name: ansible.utils
     version: ">=2.10.0"
-  # Only needed to run the example on Arista EOS (platforms/eos.yml).
-  - name: arista.eos
-    version: ">=6.0.0"

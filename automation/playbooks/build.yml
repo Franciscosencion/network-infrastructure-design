@@ -2,7 +2,7 @@
 # Validate the source of truth, then generate the configuration of every device.
 # Runs on the control node only, no device is contacted.
 #   ansible-playbook playbooks/build.yml
-#   ansible-playbook playbooks/build.yml --limit site_ieork01
+#   ansible-playbook playbooks/build.yml --limit site_iedub02
 
 - name: Validate first
   ansible.builtin.import_playbook: validate.yml

@@ -17,7 +17,8 @@ class ArticleExamples(unittest.TestCase):
         self.assertAlmostEqual(nc.oversubscription(48, 100, 8, 400), 1.5)
 
     def test_utilization(self):
-        self.assertAlmostEqual(nc.utilization(8, 400), 0.02)
+        self.assertAlmostEqual(nc.utilization(960, 3200), 0.30)
+        self.assertAlmostEqual(nc.utilization(960, 2800), 960 / 2800)
 
     def test_after_failure(self):
         self.assertAlmostEqual(nc.oversubscription_after_failure(48, 100, 8, 400, 1), 4800 / 2800)

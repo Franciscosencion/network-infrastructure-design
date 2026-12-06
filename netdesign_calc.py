@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 netdesign_calc.py - Calculations used in the series
-"Network Infrastructure Design for Enterprise and Data Center Environments", Part 1.
+"Data Center Network Design", Part 1.
 
 Author: Francisco Sencion
 Requires: Python 3.8 or later, standard library only.
@@ -20,7 +20,7 @@ Or run one calculation with your own numbers, for example:
     python3 netdesign_calc.py twotier --spine-ports 128 --reserved-leaves 4 --servers-per-pair 48 --uplinks 8 --uplink-speed 400
     python3 netdesign_calc.py ecmp --paths 8 --flows 2 3 4 8
     python3 netdesign_calc.py availability --path 0.999 --shared 0.9995
-    python3 netdesign_calc.py utilization --demand 8 --capacity 400
+    python3 netdesign_calc.py utilization --demand 960 --capacity 3200
     python3 netdesign_calc.py mtu --server-mtu 9000
 
 Use --help after any command to see its options.
@@ -270,7 +270,8 @@ def run_all(_):
     """Reproduce every example from Part 1."""
     leaf = dict(server_ports=48, server_speed=100, uplinks=8, uplink_speed=400)
     run_oversub(argparse.Namespace(**leaf))
-    run_utilization(argparse.Namespace(demand=8, capacity=400))
+    run_utilization(argparse.Namespace(demand=960, capacity=3200))
+    run_utilization(argparse.Namespace(demand=960, capacity=2800))
     run_failure(argparse.Namespace(**leaf, failed=2))
     run_twotier(argparse.Namespace(spine_ports=128, reserved_leaves=4, servers_per_pair=48,
                                    uplinks=8, uplink_speed=400))
