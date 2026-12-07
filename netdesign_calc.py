@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-netdesign_calc.py - Calculations used in the series
-"Data Center Network Design", Part 1.
+netdesign_calc.py - Calculations used in the article
+"Data Center Network Design: Design Method, Principles, Naming and Automation".
 
 Author: Francisco Sencion
 Requires: Python 3.8 or later, standard library only.
@@ -9,7 +9,7 @@ Requires: Python 3.8 or later, standard library only.
 Every result is a theoretical calculation based on the values you enter.
 Units are decimal (1 Gbps = 10^9 bit/s) and capacity is per direction.
 
-Run with no arguments to reproduce every example from Part 1:
+Run with no arguments to reproduce every example from the article:
 
     python3 netdesign_calc.py
 
@@ -59,7 +59,7 @@ def _probability(name, value):
 
 
 # ---------------------------------------------------------------------------
-# Equations from Part 1, Section 4
+# Equations from Section 4 of the article
 # ---------------------------------------------------------------------------
 
 def oversubscription(n_s, b_s, n_u, b_u):
@@ -267,7 +267,7 @@ def run_mtu(a):
 
 
 def run_all(_):
-    """Reproduce every example from Part 1."""
+    """Reproduce every example from the article."""
     leaf = dict(server_ports=48, server_speed=100, uplinks=8, uplink_speed=400)
     run_oversub(argparse.Namespace(**leaf))
     run_utilization(argparse.Namespace(demand=960, capacity=3200))
@@ -293,7 +293,7 @@ def leaf_args(p):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Network design calculations from Part 1 of the series. "
+        description="Network design calculations from the article. "
                     "Run with no command to reproduce the article examples.")
     sub = parser.add_subparsers(dest="command")
 

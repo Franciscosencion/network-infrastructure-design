@@ -3,7 +3,7 @@
 # Between sites, only the site file, the host files and the inventory entries change.
 #
 # Scope: the routed underlay between spines and leaves. Server ports, the
-# EVPN-VXLAN overlay and external connectivity are built in Part 2.
+# EVPN-VXLAN overlay and external connectivity are not part of this example.
 
 fabric_class: small
 

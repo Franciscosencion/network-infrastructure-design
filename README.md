@@ -1,8 +1,8 @@
 # Network Infrastructure Design
 
-Calculation scripts for the article series *Data Center Network Design*, by Francisco Sencion.
+Calculation scripts and automation examples for the article *Data Center Network Design: Design Method, Principles, Naming and Automation*, by Francisco Sencion.
 
-The series walks through the design of a data center fabric for organizations that are not hyperscalers, step by step, from requirements to capacity, failure analysis and automation. These scripts let you check the numbers in each article and run them again with your own values.
+The article walks through the design of a data center fabric for organizations that are not hyperscalers, from requirements to capacity, failure analysis and automation. The script lets you check the numbers in the article and run them again with your own values.
 
 All results are theoretical calculations based on the values you enter. Units are decimal (1 Gbps = 10^9 bit/s), and capacity is always per direction.
 
@@ -12,9 +12,9 @@ Python 3.8 or later. No extra packages are needed.
 
 Downtime is calculated with a 365.25-day year.
 
-## Part 1: Design approach, principles and naming
+## Calculations
 
-`netdesign_calc.py` covers the calculations from Section 4 of Part 1.
+`netdesign_calc.py` covers the calculations from Section 4 of the article.
 
 Run it with no options to reproduce every example in the article:
 
@@ -54,17 +54,13 @@ The tests check every example from the article and the edge cases:
 python3 -m unittest discover -s tests
 ```
 
-## Part 1: Fabric automation example
+## Fabric automation example
 
-The `automation` folder is the Ansible example from Section 6 of Part 1. It builds the same small spine-leaf fabric in Dublin and San Jose from one set of templates. The cabling, addressing and BGP sessions all come from the device names and the site pools. It validates the source of truth, generates the configurations and deploys them side A first. See [automation/README.md](automation/README.md).
+The `automation` folder is the Ansible example from Section 6 of the article. It builds the same small spine-leaf fabric in Dublin and San Jose from one set of templates. The cabling, addressing and BGP sessions all come from the device names and the site pools. It validates the source of truth, generates the configurations and deploys them side A first. See [automation/README.md](automation/README.md).
 
 ## Branch and campus example
 
 The `campus` folder is a companion example for branch and campus sites: the medium branch template for Cork and Dallas, the Dublin campus, an Arista EOS version of the templates and a cEOS lab topology. See [campus/README.md](campus/README.md).
-
-## Coming next
-
-New calculations will be added here as each part of the series is published.
 
 ## License
 

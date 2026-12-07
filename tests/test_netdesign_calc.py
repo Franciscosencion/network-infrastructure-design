@@ -11,7 +11,7 @@ import netdesign_calc as nc  # noqa: E402
 
 
 class ArticleExamples(unittest.TestCase):
-    """The numbers printed in Part 1."""
+    """The numbers printed in the article."""
 
     def test_oversubscription(self):
         self.assertAlmostEqual(nc.oversubscription(48, 100, 8, 400), 1.5)

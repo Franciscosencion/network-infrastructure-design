@@ -1,8 +1,8 @@
 # Data center fabric automation example
 
-This folder is the Ansible example from Part 1, Section 6 of the series. It builds the same small spine-leaf fabric at two sites, Dublin (iedub02) and San Jose (ussjc01), from one set of templates and a small amount of site data.
+This folder is the Ansible example from Section 6 of the article. It builds the same small spine-leaf fabric at two sites, Dublin (iedub02) and San Jose (ussjc01), from one set of templates and a small amount of site data.
 
-What it covers: the routed underlay of two spines and two leaf pairs per site. Loopbacks, point-to-point links, BGP sessions and MTU are all generated. Server ports, the EVPN-VXLAN overlay and external connectivity come in Part 2.
+What it covers: the routed underlay of two spines and two leaf pairs per site. Loopbacks, point-to-point links, BGP sessions and MTU are all generated. Server ports, the EVPN-VXLAN overlay and external connectivity are not part of this example.
 
 Nobody writes a cabling list or an address plan by hand. The leaf and spine ports, the /31 on each link, the loopbacks and the AS numbers all come from the device numbers in the hostnames and the pools in the site file.
 
