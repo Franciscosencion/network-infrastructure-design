@@ -26,6 +26,6 @@ loopback_offset:
 #   spine AS = asn_base, leaf AS = asn_base + 100 + leaf number
 leaf_asn_offset: 100
 
-# MTU. The underlay must carry a 9,000-byte server packet plus VXLAN (Part 1, Section 4.7).
+# MTU. The underlay must carry a 9,000-byte server packet plus VXLAN (Section 4.7).
 server_ip_mtu: 9000
 underlay_ip_mtu: 9100
